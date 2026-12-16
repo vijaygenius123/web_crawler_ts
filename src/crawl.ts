@@ -27,3 +27,34 @@ export function getFirstParagraphFromHTML(html: string): string {
     const p = doc.querySelector('main p') ?? doc.querySelector('p')
     return p?.textContent?.trim() ?? ''
 }
+
+export function getURLsFromHTML(html: string, baseURL: string): string[] {
+    const doc = getDocument(html)
+    const urls: string[] = []
+    for (const a of doc.querySelectorAll('a')) {
+        const href = a.getAttribute('href')
+        if (!href) continue
+        try {
+            urls.push(new URL(href, baseURL).toString())
+        } catch {
+            // skip malformed hrefs
+        }
+    }
+    return urls
+}
+
+
+export function getImagesFromHTML(html: string, baseURL: string): string[]{
+    const doc = getDocument(html)
+    const urls: string[] = []
+    for (const a of doc.querySelectorAll('img')) {
+        const href = a.getAttribute('src')
+        if (!href) continue
+        try {
+            urls.push(new URL(href, baseURL).toString())
+        } catch {
+            // skip malformed hrefs
+        }
+    }
+    return urls
+}

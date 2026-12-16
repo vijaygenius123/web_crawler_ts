@@ -1,4 +1,4 @@
-import {normalizeURL, getHeadingFromHTML, getFirstParagraphFromHTML} from "./crawl";
+import {normalizeURL, getHeadingFromHTML, getFirstParagraphFromHTML, getURLsFromHTML, getImagesFromHTML} from "./crawl";
 
 
 test('returns url without protocol (https)', () => {
@@ -53,3 +53,25 @@ test('getFirstParagraphFromHTML returns empty string when no paragraph', () => {
     const inputBody = `<html><body><h1>Only a title</h1></body></html>`
     expect(getFirstParagraphFromHTML(inputBody)).toEqual('')
 })
+
+
+test("getURLsFromHTML absolute", () => {
+    const inputURL = "https://crawler-test.com";
+    const inputBody = `<html><body><a href="/path/one"><span>Boot.dev</span></a></body></html>`;
+
+    const actual = getURLsFromHTML(inputBody, inputURL);
+    const expected = ["https://crawler-test.com/path/one"];
+
+    expect(actual).toEqual(expected);
+});
+
+
+test("getImagesFromHTML relative", () => {
+    const inputURL = "https://crawler-test.com";
+    const inputBody = `<html><body><img src="/logo.png" alt="Logo"></body></html>`;
+
+    const actual = getImagesFromHTML(inputBody, inputURL);
+    const expected = ["https://crawler-test.com/logo.png"];
+
+    expect(actual).toEqual(expected);
+});
