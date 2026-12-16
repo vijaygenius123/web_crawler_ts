@@ -77,3 +77,30 @@ export function extractPageData(html: string, pageURL: string): ExtractedPageDat
     };
 }
 
+export async function getHTML(url: string): Promise<string | undefined> {
+    console.log(`Fetching HTML from: ${url}`);
+
+    try {
+        const response = await fetch(url, {
+            headers: {
+                "User-Agent": "BootCrawler/1.0",
+            },
+        });
+
+        if (response.status >= 400) {
+            console.error(`Error: HTTP status ${response.status}`);
+            return;
+        }
+
+        const contentType = response.headers.get("content-type");
+        if (!contentType || !contentType.includes("text/html")) {
+            console.error(`Error: Non-HTML response (${contentType})`);
+            return;
+        }
+
+        return await response.text();
+    } catch (err) {
+        console.error(`Error fetching ${url}:`, err);
+    }
+}
+
