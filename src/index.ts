@@ -1,4 +1,4 @@
-import {crawlPage} from "./crawl";
+import {crawlSiteAsync} from "./crawl";
 
 async function main() {
     const args = process.argv.slice(2);
@@ -14,12 +14,11 @@ async function main() {
     }
 
     const baseURL = args[0];
-    console.log(`Starting crawl of: ${baseURL}`);
+    console.log(`Starting concurrent crawl of: ${baseURL}`);
 
-    const pages = await crawlPage(baseURL);
+    const pages = await crawlSiteAsync(baseURL, 5);
     console.log(pages);
 
     process.exit(0);
 }
-
 main();

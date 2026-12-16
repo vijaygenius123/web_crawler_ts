@@ -1,5 +1,5 @@
 import {JSDOM} from 'jsdom'
-
+import pLimit from "p-limit";
 
 export const normalizeURL = (url: string): string => {
     const urlObj = new URL(url)
@@ -141,4 +141,87 @@ export async function crawlPage(
     }
 
     return pages;
+}
+
+
+export class ConcurrentCrawler {
+    private baseURL: string;
+    private pages: Record<string, number>;
+    private limit: <T>(fn: () => Promise<T>) => Promise<T>;
+
+    constructor(baseURL: string, maxConcurrency: number = 5) {
+        this.baseURL = baseURL;
+        this.pages = {};
+        this.limit = pLimit(maxConcurrency);
+    }
+
+    private addPageVisit(normalizedURL: string): boolean {
+        if (this.pages[normalizedURL] > 0) {
+            this.pages[normalizedURL]++;
+            return false;
+        }
+
+        this.pages[normalizedURL] = 1;
+        return true;
+    }
+
+    private async getHTML(currentURL: string): Promise<string> {
+        return await this.limit(async () => {
+            const response = await fetch(currentURL, {
+                headers: {
+                    "User-Agent": "BootCrawler/1.0",
+                },
+            });
+
+            if (response.status >= 400) {
+                throw new Error(`HTTP error ${response.status} on ${currentURL}`);
+            }
+
+            const contentType = response.headers.get("content-type");
+            if (!contentType || !contentType.includes("text/html")) {
+                throw new Error(`Non-HTML content-type (${contentType}) on ${currentURL}`);
+            }
+
+            return await response.text();
+        });
+    }
+
+    private async crawlPage(currentURL: string): Promise<void> {
+        const currentURLObj = new URL(currentURL);
+        const baseURLObj = new URL(this.baseURL);
+        if (currentURLObj.hostname !== baseURLObj.hostname) {
+            return;
+        }
+
+        const normalizedURL = normalizeURL(currentURL);
+        if (!this.addPageVisit(normalizedURL)) {
+            return;
+        }
+
+        console.log(`Crawling: ${currentURL}`);
+        let html = "";
+        try {
+            html = await this.getHTML(currentURL);
+        } catch (err) {
+            console.error(`Failed to fetch ${currentURL}:`, err);
+            return;
+        }
+
+        const nextURLs = getURLsFromHTML(html, currentURL);
+        const crawlPromises = nextURLs.map((nextURL) => this.crawlPage(nextURL));
+        await Promise.all(crawlPromises);
+    }
+
+    public async crawl(): Promise<Record<string, number>> {
+        await this.crawlPage(this.baseURL);
+        return this.pages;
+    }
+}
+
+export async function crawlSiteAsync(
+    baseURL: string,
+    maxConcurrency: number = 5,
+): Promise<Record<string, number>> {
+    const crawler = new ConcurrentCrawler(baseURL, maxConcurrency);
+    return await crawler.crawl();
 }
