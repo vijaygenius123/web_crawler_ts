@@ -104,3 +104,41 @@ export async function getHTML(url: string): Promise<string | undefined> {
     }
 }
 
+export async function crawlPage(
+    baseURL: string,
+    currentURL: string = baseURL,
+    pages: Record<string, number> = {},
+): Promise<Record<string, number>> {
+    // 1. Stay on the same domain
+    const currentURLObj = new URL(currentURL);
+    const baseURLObj = new URL(baseURL);
+    if (currentURLObj.hostname !== baseURLObj.hostname) {
+        return pages;
+    }
+
+    // 2. Normalize the current URL and check if already visited
+    const normalizedURL = normalizeURL(currentURL);
+    if (pages[normalizedURL] > 0) {
+        pages[normalizedURL]++;
+        return pages;
+    }
+
+    // 3. First time seeing this page
+    pages[normalizedURL] = 1;
+
+    // 4. Fetch HTML and extract links
+    console.log(`Crawling: ${currentURL}`);
+    const html = await getHTML(currentURL);
+    if (!html) {
+        return pages;
+    }
+
+    const nextURLs = getURLsFromHTML(html, currentURL);
+
+    // 5. Recursively crawl each discovered link
+    for (const nextURL of nextURLs) {
+        pages = await crawlPage(baseURL, nextURL, pages);
+    }
+
+    return pages;
+}
