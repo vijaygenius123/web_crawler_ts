@@ -1,4 +1,7 @@
-import {normalizeURL, getHeadingFromHTML, getFirstParagraphFromHTML, getURLsFromHTML, getImagesFromHTML} from "./crawl";
+import {
+    normalizeURL, getHeadingFromHTML, getFirstParagraphFromHTML, getURLsFromHTML, getImagesFromHTML,
+    extractPageData
+} from "./crawl";
 
 
 test('returns url without protocol (https)', () => {
@@ -72,6 +75,30 @@ test("getImagesFromHTML relative", () => {
 
     const actual = getImagesFromHTML(inputBody, inputURL);
     const expected = ["https://crawler-test.com/logo.png"];
+
+    expect(actual).toEqual(expected);
+});
+
+
+test("extractPageData basic", () => {
+    const inputURL = "https://crawler-test.com";
+    const inputBody = `
+    <html><body>
+      <h1>Test Title</h1>
+      <p>This is the first paragraph.</p>
+      <a href="/link1">Link 1</a>
+      <img src="/image1.jpg" alt="Image 1">
+    </body></html>
+  `;
+
+    const actual = extractPageData(inputBody, inputURL);
+    const expected = {
+        url: "https://crawler-test.com",
+        heading: "Test Title",
+        first_paragraph: "This is the first paragraph.",
+        outgoing_links: ["https://crawler-test.com/link1"],
+        image_urls: ["https://crawler-test.com/image1.jpg"],
+    };
 
     expect(actual).toEqual(expected);
 });
