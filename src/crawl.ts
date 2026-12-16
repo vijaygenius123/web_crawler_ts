@@ -59,7 +59,7 @@ export function getImagesFromHTML(html: string, baseURL: string): string[] {
     return urls
 }
 
-interface ExtractedPageData {
+export interface ExtractedPageData {
     url: string;
     heading: string;
     first_paragraph: string;

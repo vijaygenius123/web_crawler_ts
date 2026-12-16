@@ -1,4 +1,5 @@
 import { crawlSiteAsync } from "./crawl";
+import { writeJSONReport } from "./report";
 
 async function main() {
     const args = process.argv.slice(2);
@@ -34,12 +35,7 @@ async function main() {
     const pages = await crawlSiteAsync(baseURL, maxConcurrency, maxPages);
 
     console.log("Finished crawling.");
-    const firstPage = Object.values(pages)[0];
-    if (firstPage) {
-        console.log(
-            `First page record: ${firstPage["url"]} - ${firstPage["heading"]}`,
-        );
-    }
+    writeJSONReport(pages, "report.json");
 
     process.exit(0);
 }
