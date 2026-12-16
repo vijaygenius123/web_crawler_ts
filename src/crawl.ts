@@ -143,24 +143,46 @@ export async function crawlPage(
     return pages;
 }
 
-
 export class ConcurrentCrawler {
     private baseURL: string;
     private pages: Record<string, number>;
     private limit: <T>(fn: () => Promise<T>) => Promise<T>;
+    private maxPages: number;
+    private shouldStop: boolean;
+    private allTasks: Set<Promise<void>>;
+    private visited: Set<string>;
 
-    constructor(baseURL: string, maxConcurrency: number = 5) {
+    constructor(
+        baseURL: string,
+        maxConcurrency: number = 5,
+        maxPages: number = 100,
+    ) {
         this.baseURL = baseURL;
         this.pages = {};
         this.limit = pLimit(maxConcurrency);
+        this.maxPages = maxPages;
+        this.shouldStop = false;
+        this.allTasks = new Set();
+        this.visited = new Set();
     }
 
     private addPageVisit(normalizedURL: string): boolean {
-        if (this.pages[normalizedURL] > 0) {
+        if (this.shouldStop) {
+            return false;
+        }
+
+        if (this.visited.has(normalizedURL)) {
             this.pages[normalizedURL]++;
             return false;
         }
 
+        if (this.visited.size >= this.maxPages) {
+            this.shouldStop = true;
+            console.log("Reached maximum number of pages to crawl.");
+            return false;
+        }
+
+        this.visited.add(normalizedURL);
         this.pages[normalizedURL] = 1;
         return true;
     }
@@ -187,6 +209,10 @@ export class ConcurrentCrawler {
     }
 
     private async crawlPage(currentURL: string): Promise<void> {
+        if (this.shouldStop) {
+            return;
+        }
+
         const currentURLObj = new URL(currentURL);
         const baseURLObj = new URL(this.baseURL);
         if (currentURLObj.hostname !== baseURLObj.hostname) {
@@ -207,13 +233,36 @@ export class ConcurrentCrawler {
             return;
         }
 
+        if (this.shouldStop) {
+            return;
+        }
+
         const nextURLs = getURLsFromHTML(html, currentURL);
-        const crawlPromises = nextURLs.map((nextURL) => this.crawlPage(nextURL));
+        const crawlPromises: Promise<void>[] = [];
+
+        for (const nextURL of nextURLs) {
+            if (this.shouldStop) {
+                break;
+            }
+            const task = this.crawlPage(nextURL);
+            this.allTasks.add(task);
+            task.finally(() => {
+                this.allTasks.delete(task);
+            });
+            crawlPromises.push(task);
+        }
+
         await Promise.all(crawlPromises);
     }
 
     public async crawl(): Promise<Record<string, number>> {
-        await this.crawlPage(this.baseURL);
+        const rootTask = this.crawlPage(this.baseURL);
+        this.allTasks.add(rootTask);
+        rootTask.finally(() => {
+            this.allTasks.delete(rootTask);
+        });
+
+        await rootTask;
         return this.pages;
     }
 }
@@ -221,7 +270,8 @@ export class ConcurrentCrawler {
 export async function crawlSiteAsync(
     baseURL: string,
     maxConcurrency: number = 5,
+    maxPages: number = 100,
 ): Promise<Record<string, number>> {
-    const crawler = new ConcurrentCrawler(baseURL, maxConcurrency);
+    const crawler = new ConcurrentCrawler(baseURL, maxConcurrency, maxPages);
     return await crawler.crawl();
 }

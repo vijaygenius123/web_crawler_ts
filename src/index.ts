@@ -1,4 +1,4 @@
-import {crawlSiteAsync} from "./crawl";
+import { crawlSiteAsync } from "./crawl";
 
 async function main() {
     const args = process.argv.slice(2);
@@ -8,17 +8,36 @@ async function main() {
         process.exit(1);
     }
 
-    if (args.length > 1) {
-        console.error("Error: Too many arguments provided. Only one URL is allowed.");
+    if (args.length > 3) {
+        console.error("Error: Too many arguments provided.");
         process.exit(1);
     }
 
     const baseURL = args[0];
-    console.log(`Starting concurrent crawl of: ${baseURL}`);
+    const maxConcurrency = args[1] ? Number(args[1]) : 5;
+    const maxPages = args[2] ? Number(args[2]) : 100;
 
-    const pages = await crawlSiteAsync(baseURL, 5);
-    console.log(pages);
+    if (Number.isNaN(maxConcurrency) || maxConcurrency < 1) {
+        console.error("Error: maxConcurrency must be a positive number.");
+        process.exit(1);
+    }
+
+    if (Number.isNaN(maxPages) || maxPages < 1) {
+        console.error("Error: maxPages must be a positive number.");
+        process.exit(1);
+    }
+
+    console.log(
+        `Starting crawl of: ${baseURL} (maxConcurrency=${maxConcurrency}, maxPages=${maxPages})`,
+    );
+
+    const pages = await crawlSiteAsync(baseURL, maxConcurrency, maxPages);
+
+    for (const [page, count] of Object.entries(pages)) {
+        console.log(`Found ${count} internal links to ${page}`);
+    }
 
     process.exit(0);
 }
+
 main();
