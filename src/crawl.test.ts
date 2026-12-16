@@ -1,0 +1,55 @@
+import {normalizeURL, getHeadingFromHTML, getFirstParagraphFromHTML} from "./crawl";
+
+
+test('returns url without protocol (https)', () => {
+    expect(normalizeURL('https://www.boot.dev/blog/path')).toBe('www.boot.dev/blog/path')
+})
+
+test('returns url without protocol (https) with trailing slash ', () => {
+    expect(normalizeURL('https://www.boot.dev/blog/path/')).toBe('www.boot.dev/blog/path')
+})
+
+
+test('returns url without protocol (http)', () => {
+    expect(normalizeURL('http://www.boot.dev/blog/path')).toBe('www.boot.dev/blog/path')
+})
+
+test('returns url without protocol (http) with trailing slash ', () => {
+    expect(normalizeURL('http://www.boot.dev/blog/path/')).toBe('www.boot.dev/blog/path')
+})
+
+test("getHeadingFromHTML basic", () => {
+    const inputBody = `<html><body><h1>Test Title</h1></body></html>`;
+    const actual = getHeadingFromHTML(inputBody);
+    const expected = "Test Title";
+    expect(actual).toEqual(expected);
+});
+
+test("getFirstParagraphFromHTML main priority", () => {
+    const inputBody = `
+    <html><body>
+      <p>Outside paragraph.</p>
+      <main>
+        <p>Main paragraph.</p>
+      </main>
+    </body></html>
+  `;
+    const actual = getFirstParagraphFromHTML(inputBody);
+    const expected = "Main paragraph.";
+    expect(actual).toEqual(expected);
+});
+
+test('getFirstParagraphFromHTML falls back to first p without main', () => {
+    const inputBody = `<html><body><p>First.</p><p>Second.</p></body></html>`
+    expect(getFirstParagraphFromHTML(inputBody)).toEqual('First.')
+})
+
+test('getFirstParagraphFromHTML returns text without nested tags', () => {
+    const inputBody = `<html><body><main><p>Hello <strong>world</strong>!</p></main></body></html>`
+    expect(getFirstParagraphFromHTML(inputBody)).toEqual('Hello world!')
+})
+
+test('getFirstParagraphFromHTML returns empty string when no paragraph', () => {
+    const inputBody = `<html><body><h1>Only a title</h1></body></html>`
+    expect(getFirstParagraphFromHTML(inputBody)).toEqual('')
+})
